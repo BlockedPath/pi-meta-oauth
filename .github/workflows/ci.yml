@@ -34,12 +34,14 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        # actions/checkout v6.1.0
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
 
       - name: Check out Badgetizr 3.1.1
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        # actions/checkout v6.1.0
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: aiKrice/homebrew-badgetizr
           ref: c616a5ccc6a59cfdf02c6645af6904df073259de # 3.1.1
@@ -119,12 +121,14 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        # actions/checkout v6.1.0
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
 
       - name: Check out Badgetizr 3.1.1
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        # actions/checkout v6.1.0
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: aiKrice/homebrew-badgetizr
           ref: c616a5ccc6a59cfdf02c6645af6904df073259de # 3.1.1
