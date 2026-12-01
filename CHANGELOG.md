@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-11-30
+
 ### Fixed
 
 - The API-key mint and model-catalog requests no longer follow redirects, so a 3xx is reported as a failure instead of resending the identity token or API key.
@@ -160,7 +162,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pi entrypoints are unchanged: `extensions/meta.ts`, `extensions/media.ts`, `extensions/voice.ts`.
 - Document that the catalog cache is written during interactive/RPC startup and after `/login meta`. `pi --list-models meta` lists models but does not trigger a network catalog refresh.
 
-[Unreleased]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.7...HEAD
+[Unreleased]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.8...HEAD
+[0.7.8]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.7...v0.7.8
 [0.7.7]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.6...v0.7.7
 [0.7.6]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.4...v0.7.5
