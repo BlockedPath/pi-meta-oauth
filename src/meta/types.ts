@@ -21,8 +21,10 @@ export interface MetaResponsesCompat {
 	supportsOpenAIGrammarTools?: boolean;
 	supportsAdditionalTools?: boolean;
 	supportsExplicitPromptCacheMode?: boolean;
+	supportsMidConvoEffort?: boolean;
 	supportsMaxOutputTokens?: boolean;
 	sessionAffinityFormat?: "openai" | "openai-nosession" | "openrouter";
+	promptCacheKeyMode?: "auto" | "disabled" | "enabled";
 }
 
 /** This provider never registers metadata for another transport API. */

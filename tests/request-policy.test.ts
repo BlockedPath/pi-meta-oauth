@@ -60,6 +60,7 @@ describe("Muse effort policy", () => {
 			"muse-spark-1.3",
 			"muse-wonder-1.0",
 			"muse-wonder-full-1.0",
+			"muse-ember-1.0",
 		]) {
 			const model = providerModel(id, null);
 			for (const env of [{}, enabled]) {

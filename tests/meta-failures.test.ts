@@ -957,6 +957,21 @@ describe("Meta bundled models", () => {
 		cacheWrite: 0,
 	};
 	const wonderCost = { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 };
+	const emberCost = {
+		input: 0.1,
+		output: 0.5,
+		cacheRead: 0.004,
+		cacheWrite: 0,
+		tiers: [
+			{
+				inputTokensAbove: 200_000,
+				input: 0.3,
+				output: 1.5,
+				cacheRead: 0.012,
+				cacheWrite: 0,
+			},
+		],
+	};
 	// Muse Code subscription only: Meta publishes no per-token rate.
 	const subscriptionOnlyCost = {
 		input: 0,
@@ -966,44 +981,50 @@ describe("Meta bundled models", () => {
 	};
 	// "gated": max only with the META_MUSE_USER_AGENT opt-in.
 	const expected = [
-		["muse-spark-1.3", "Muse Spark 1.3", standardCost, "max"],
+		["muse-spark-1.3", "Muse Spark 1.3", standardCost, "max", 256_000],
 		[
 			"muse-spark-1.3-contributor",
 			"Muse Spark 1.3 Contributor",
 			contributorCost,
 			"gated",
+			256_000,
 		],
-		["muse-spark-1.2", "Muse Spark 1.2", standardCost, null],
+		["muse-spark-1.2", "Muse Spark 1.2", standardCost, null, 256_000],
 		[
 			"muse-spark-1.2-contributor",
 			"Muse Spark 1.2 Contributor",
 			contributorCost,
 			null,
+			256_000,
 		],
-		["muse-spark-1.1", "Muse Spark 1.1", standardCost, null],
-		["muse-wonder-1.0", "Muse Wonder 1.0", wonderCost, "max"],
+		["muse-spark-1.1", "Muse Spark 1.1", standardCost, null, 256_000],
+		["muse-wonder-1.0", "Muse Wonder 1.0", wonderCost, "max", 256_000],
 		[
 			"muse-wonder-1.0-contributor",
 			"Muse Wonder 1.0 Contributor",
 			subscriptionOnlyCost,
 			"gated",
+			256_000,
 		],
 		[
 			"muse-wonder-full-1.0",
 			"Muse Wonder Full 1.0",
 			subscriptionOnlyCost,
 			"max",
+			256_000,
 		],
 		[
 			"muse-wonder-full-1.0-contributor",
 			"Muse Wonder Full 1.0 Contributor",
 			subscriptionOnlyCost,
 			"gated",
+			256_000,
 		],
+		["muse-ember-1.0", "Muse Ember 1.0", emberCost, "max", 524_288],
 	] as const;
 
 	function expectedModels(contributorMax: string | null) {
-		return expected.map(([id, name, cost, max]) => ({
+		return expected.map(([id, name, cost, max, maxTokens]) => ({
 			id,
 			name,
 			reasoning: true,
@@ -1019,12 +1040,12 @@ describe("Meta bundled models", () => {
 			input: ["text", "image"] as Array<"text" | "image">,
 			cost,
 			contextWindow: 1_048_576,
-			maxTokens: 256_000,
+			maxTokens,
 			compat: { supportsReasoningEffort: true, supportsToolSearch: true },
 		}));
 	}
 
-	test("ships the nine bundled Muse models in order with their prices and effort maps", async () => {
+	test("ships the ten bundled Muse models in order with their prices and effort maps", async () => {
 		await withMuseUserAgent(undefined, () => {
 			expect(createMetaProviderConfig().models).toEqual(expectedModels(null));
 		});

@@ -41,6 +41,11 @@ const LIVE_CATALOG_SNAPSHOT_2026_10_23 = [
 	"muse-spark-1.2",
 	"muse-spark-1.1",
 ];
+/** GET /v1/models on 2026-12-01: adds muse-ember-1.0 to the bare catalog. */
+const LIVE_CATALOG_SNAPSHOT_2026_12_01 = [
+	"muse-ember-1.0",
+	...LIVE_CATALOG_SNAPSHOT_2026_10_23,
+];
 /** Billed per image, audio hour, or video frame; never chat models. */
 const NON_CHAT_IDS_2026_10_23 = [
 	"sam-3.1",
@@ -114,6 +119,7 @@ describe("Meta OAuth provider", () => {
 					{ id: "muse-wonder-full-1.0" },
 					{ id: "muse-wonder-1.0-contributor" },
 					{ id: "muse-wonder-full-1.0-contributor" },
+					{ id: "muse-ember-1.0" },
 					{
 						id: "muse-spark-future",
 						metadata: {
@@ -124,7 +130,7 @@ describe("Meta OAuth provider", () => {
 			}),
 		);
 
-		expect(models).toHaveLength(9);
+		expect(models).toHaveLength(10);
 		const byId = Object.fromEntries(models.map((m) => [m.id, m]));
 		expect(byId["muse-spark-1.3"]?.thinkingLevelMap).toMatchObject({
 			xhigh: "xhigh",
@@ -142,7 +148,11 @@ describe("Meta OAuth provider", () => {
 			xhigh: "xhigh",
 			max: null,
 		});
-		for (const id of ["muse-wonder-1.0", "muse-wonder-full-1.0"]) {
+		for (const id of [
+			"muse-wonder-1.0",
+			"muse-wonder-full-1.0",
+			"muse-ember-1.0",
+		]) {
 			expect(byId[id]?.thinkingLevelMap).toMatchObject({
 				xhigh: "xhigh",
 				max: "max",
@@ -184,14 +194,14 @@ describe("Meta OAuth provider", () => {
 		const byId = (models: { id: string }[]) =>
 			[...models].sort((a, b) => a.id.localeCompare(b.id));
 		const models = toProviderModels({
-			data: LIVE_CATALOG_SNAPSHOT_2026_10_23.map((id) => ({ id })),
+			data: LIVE_CATALOG_SNAPSHOT_2026_12_01.map((id) => ({ id })),
 		});
 
 		// The non-chat families are dropped; everything else maps 1:1 onto the
 		// bundled table, in the catalog's order rather than the bundled order.
 		expect(byId(models)).toEqual(byId(createMetaProviderConfig().models ?? []));
 		expect(models.map(({ id }) => id)).toEqual(
-			LIVE_CATALOG_SNAPSHOT_2026_10_23.filter(
+			LIVE_CATALOG_SNAPSHOT_2026_12_01.filter(
 				(id) => !NON_CHAT_IDS_2026_10_23.includes(id),
 			),
 		);
@@ -285,6 +295,7 @@ describe("Meta OAuth provider", () => {
 		for (const id of [
 			...LIVE_CATALOG_SNAPSHOT_2026_08_10,
 			...LIVE_CATALOG_SNAPSHOT_2026_10_23,
+			...LIVE_CATALOG_SNAPSHOT_2026_12_01,
 		]) {
 			expect(
 				fallbackIDs.has(id) || isNonChatModelId(id),

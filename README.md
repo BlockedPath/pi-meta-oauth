@@ -91,7 +91,7 @@ takes precedence over the environment), and restart Pi. Wonder Full and the
 
 ## Models
 
-Bundled models use a 1,048,576-token context window, up to 256K output tokens, image input, and reasoning levels `minimal`, `low`, `medium`, `high`, and `xhigh`. `muse-spark-1.3`, `muse-wonder-1.0`, and `muse-wonder-full-1.0` additionally support `max`; their `-contributor` variants do too when [opted in](#contributor-max-opt-in). Meta's catalog endpoint has returned bare model IDs without names, prices, or modalities since at least 2026-10-23, so these bundled definitions supply that metadata for known IDs; an unknown ID still appears with default values.
+Bundled models use a 1,048,576-token context window, up to 256K output tokens (512K for `muse-ember-1.0`), image input, and reasoning levels `minimal`, `low`, `medium`, `high`, and `xhigh`. `muse-spark-1.3`, `muse-wonder-1.0`, `muse-wonder-full-1.0`, and `muse-ember-1.0` additionally support `max`; the `-contributor` variants do too when [opted in](#contributor-max-opt-in). Meta's catalog endpoint has returned bare model IDs without names, prices, or modalities since at least 2026-10-23, so these bundled definitions supply that metadata for known IDs; an unknown ID still appears with default values.
 
 | id | pricing (input/output/cached) $/M |
 | --- | --- |
@@ -104,6 +104,7 @@ Bundled models use a 1,048,576-token context window, up to 256K output tokens, i
 | `muse-wonder-1.0-contributor` | no published per-token rate (Muse Code subscription); Pi shows $0 |
 | `muse-wonder-full-1.0` | no published per-token rate (Muse Code subscription); Pi shows $0 |
 | `muse-wonder-full-1.0-contributor` | no published per-token rate (Muse Code subscription); Pi shows $0 |
+| `muse-ember-1.0` | 0.10 / 0.50 / 0.004 (≤200K input); 0.30 / 1.50 / 0.012 (>200K) |
 
 The catalog also lists Meta's non-chat models, which are billed per generated image, per hour of audio, or per video frame rather than per token: the `muse-image-*`, `muse-voice-*`, and `sam-*` families. The extension hides them from the chat model list, including entries an earlier release cached in `models-store.json`.
 
