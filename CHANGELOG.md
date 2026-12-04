@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Bundled definition for `muse-ember-1.0` ("Muse Ember 1.0") with Meta's published tiered pricing ($0.10 / $0.50 / $0.004 per million tokens up to 200K input tokens; $0.30 / $1.50 / $0.012 above 200K), image input, 1M context window, 524,288 max output tokens, and unconditional reasoning effort `max`.
+- Preserve Pi 1.7's `supportsMidConvoEffort` and `promptCacheKeyMode` Responses compat flags when restoring cached models from `models-store.json`.
+
 ## [0.7.8] - 2026-11-30
 
 ### Fixed

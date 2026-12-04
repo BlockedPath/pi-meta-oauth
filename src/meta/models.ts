@@ -28,6 +28,23 @@ const WONDER_COST = {
 	cacheRead: 0.2,
 	cacheWrite: 0,
 };
+/** Meta Model API tiered list price for muse-ember-1.0 (verified against Pi 1.7.0 & published rates, 2026-12-01). */
+const EMBER_COST: ModelCost = {
+	input: 0.1,
+	output: 0.5,
+	cacheRead: 0.004,
+	cacheWrite: 0,
+	tiers: [
+		{
+			inputTokensAbove: 200_000,
+			input: 0.3,
+			output: 1.5,
+			cacheRead: 0.012,
+			cacheWrite: 0,
+		},
+	],
+};
+const EMBER_MAX_TOKENS = 524_288;
 /**
  * Muse Wonder Full and the Wonder Contributor variants are reachable only
  * through a Muse Code subscription; Meta publishes no per-token rate for
@@ -49,6 +66,27 @@ const THINKING_LEVELS = [
 	"max",
 ] as const;
 type ThinkingLevelMap = NonNullable<MetaProviderModel["thinkingLevelMap"]>;
+type CostTier = Pick<
+	MetaProviderModel["cost"],
+	"input" | "output" | "cacheRead" | "cacheWrite"
+> & {
+	inputTokensAbove: number;
+};
+type ModelCost = MetaProviderModel["cost"] & { tiers?: CostTier[] };
+
+interface FallbackDefinition {
+	readonly id: string;
+	readonly name: string;
+	readonly cost: ModelCost;
+	readonly max: boolean;
+	readonly maxTokens?: number;
+}
+
+function cloneCost(cost: ModelCost): ModelCost {
+	return cost.tiers
+		? { ...cost, tiers: cost.tiers.map((tier) => ({ ...tier })) }
+		: { ...cost };
+}
 
 /**
  * Data-only definitions; callers always receive fresh model objects. The live
@@ -57,7 +95,7 @@ type ThinkingLevelMap = NonNullable<MetaProviderModel["thinkingLevelMap"]>;
  * Spark first keeps the long-standing default model; after the first refresh
  * the catalog's own order wins anyway.
  */
-const FALLBACK_DEFINITIONS = [
+const FALLBACK_DEFINITIONS: readonly FallbackDefinition[] = [
 	{
 		id: "muse-spark-1.3",
 		name: "Muse Spark 1.3",
@@ -112,7 +150,14 @@ const FALLBACK_DEFINITIONS = [
 		cost: SUBSCRIPTION_ONLY_COST,
 		max: false,
 	},
-] as const;
+	{
+		id: "muse-ember-1.0",
+		name: "Muse Ember 1.0",
+		cost: EMBER_COST,
+		max: true,
+		maxTokens: EMBER_MAX_TOKENS,
+	},
+];
 
 /**
  * Catalog families Meta bills per generated image, per hour of audio, or per
@@ -184,9 +229,9 @@ function defaultModel(id: string): MetaProviderModel {
 		reasoning: true,
 		thinkingLevelMap: defaultThinkingLevels(definition?.max ?? false),
 		input: definition ? ["text", "image"] : ["text"],
-		cost: { ...cost },
+		cost: cloneCost(cost),
 		contextWindow: DEFAULT_CONTEXT_WINDOW,
-		maxTokens: DEFAULT_MAX_TOKENS,
+		maxTokens: definition?.maxTokens ?? DEFAULT_MAX_TOKENS,
 		compat: { supportsReasoningEffort: true, supportsToolSearch: true },
 	};
 }
@@ -203,7 +248,7 @@ export function metaFallbackCost(
 	modelId: string,
 ): MetaProviderModel["cost"] | undefined {
 	const definition = FALLBACK_DEFINITIONS.find((model) => model.id === modelId);
-	return definition ? { ...definition.cost } : undefined;
+	return definition ? cloneCost(definition.cost) : undefined;
 }
 
 function modelInput(
@@ -243,6 +288,13 @@ export function toProviderModels(catalog: unknown): MetaProviderModel[] {
 		const name = nonemptyString(metadata?.name);
 		const cost = asRecord(metadata?.cost);
 		const limit = asRecord(metadata?.limit);
+		const remoteInput = numericCost(cost?.input, Number.NaN);
+		const remoteOutput = numericCost(cost?.output, Number.NaN);
+		const remoteCached = numericCost(cost?.cached, Number.NaN);
+		const hasRemoteCost =
+			Number.isFinite(remoteInput) ||
+			Number.isFinite(remoteOutput) ||
+			Number.isFinite(remoteCached);
 		models.push(
 			gateMuseMaxEffort({
 				...fallback,
@@ -259,12 +311,20 @@ export function toProviderModels(catalog: unknown): MetaProviderModel[] {
 					asRecord(metadata?.modalities)?.input,
 					fallback.input,
 				),
-				cost: {
-					input: numericCost(cost?.input, fallback.cost.input),
-					output: numericCost(cost?.output, fallback.cost.output),
-					cacheRead: numericCost(cost?.cached, fallback.cost.cacheRead),
-					cacheWrite: 0,
-				},
+				cost: hasRemoteCost
+					? {
+							input: Number.isFinite(remoteInput)
+								? remoteInput
+								: fallback.cost.input,
+							output: Number.isFinite(remoteOutput)
+								? remoteOutput
+								: fallback.cost.output,
+							cacheRead: Number.isFinite(remoteCached)
+								? remoteCached
+								: fallback.cost.cacheRead,
+							cacheWrite: 0,
+						}
+					: cloneCost(fallback.cost),
 				contextWindow: positiveInteger(limit?.context, fallback.contextWindow),
 				maxTokens: positiveInteger(limit?.output, fallback.maxTokens),
 			}),
@@ -300,6 +360,7 @@ const COMPAT_BOOLEAN_KEYS = [
 	"supportsOpenAIGrammarTools",
 	"supportsAdditionalTools",
 	"supportsExplicitPromptCacheMode",
+	"supportsMidConvoEffort",
 	"supportsMaxOutputTokens",
 ] as const satisfies readonly (keyof MetaResponsesCompat)[];
 
@@ -319,6 +380,14 @@ function storedCompat(value: unknown): MetaResponsesCompat {
 		sessionAffinity === "openrouter"
 	) {
 		compat.sessionAffinityFormat = sessionAffinity;
+	}
+	const promptCacheKeyMode = entries?.promptCacheKeyMode;
+	if (
+		promptCacheKeyMode === "auto" ||
+		promptCacheKeyMode === "disabled" ||
+		promptCacheKeyMode === "enabled"
+	) {
+		compat.promptCacheKeyMode = promptCacheKeyMode;
 	}
 	return compat;
 }
@@ -340,27 +409,19 @@ function storedHeaders(value: unknown): Record<string, string> | undefined {
 	return Object.keys(headers).length ? headers : undefined;
 }
 
-type CachedCostTier = Pick<
-	MetaProviderModel["cost"],
-	"input" | "output" | "cacheRead" | "cacheWrite"
-> & {
-	inputTokensAbove: number;
-};
-type CachedCost = MetaProviderModel["cost"] & { tiers?: CachedCostTier[] };
-
 function storedCost(
 	value: unknown,
 	fallback: MetaProviderModel["cost"],
-): CachedCost {
+): ModelCost {
 	const entries = asRecord(value);
-	const cost: CachedCost = {
+	const cost: ModelCost = {
 		input: numericCost(entries?.input, fallback.input),
 		output: numericCost(entries?.output, fallback.output),
 		cacheRead: numericCost(entries?.cacheRead, fallback.cacheRead),
 		cacheWrite: numericCost(entries?.cacheWrite, fallback.cacheWrite),
 	};
 	if (Array.isArray(entries?.tiers)) {
-		const tiers: CachedCostTier[] = [];
+		const tiers: CostTier[] = [];
 		for (const valueTier of entries.tiers) {
 			const tier = asRecord(valueTier);
 			const inputTokensAbove = tier?.inputTokensAbove;

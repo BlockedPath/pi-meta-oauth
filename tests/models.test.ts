@@ -171,8 +171,21 @@ describe("Meta model decoding", () => {
 			model.compat.supportsToolSearch = false;
 		const cost = metaFallbackCost(model.id);
 		if (cost) cost.input = 100;
+		const ember = models.find(({ id }) => id === "muse-ember-1.0");
+		if (ember && "tiers" in ember.cost && Array.isArray(ember.cost.tiers)) {
+			if (ember.cost.tiers[0]) ember.cost.tiers[0].input = 99;
+			ember.cost.tiers.length = 0;
+		}
+		const emberCost = metaFallbackCost("muse-ember-1.0");
+		if (emberCost && "tiers" in emberCost && Array.isArray(emberCost.tiers)) {
+			if (emberCost.tiers[0]) emberCost.tiers[0].output = 99;
+		}
 		expect(fallbackModels()).toEqual(original);
 		expect(metaFallbackCost(model.id)?.input).toBe(1.25);
+		expect(metaFallbackCost("muse-ember-1.0")).toMatchObject({
+			input: 0.1,
+			tiers: [{ inputTokensAbove: 200_000, input: 0.3, output: 1.5 }],
+		});
 		expect(metaFallbackCost("unknown")).toBeUndefined();
 	});
 
@@ -320,7 +333,9 @@ describe("Meta cached model decoding", () => {
 				compat: {
 					supportsToolSearch: false,
 					supportsDeveloperRole: "no",
+					supportsMidConvoEffort: true,
 					sessionAffinityFormat: "openrouter",
+					promptCacheKeyMode: "enabled",
 					unsafe: {},
 				},
 			},
@@ -338,11 +353,26 @@ describe("Meta cached model decoding", () => {
 			headers: { "X-Valid": "yes" },
 			compat: {
 				supportsToolSearch: false,
+				supportsMidConvoEffort: true,
 				sessionAffinityFormat: "openrouter",
+				promptCacheKeyMode: "enabled",
 			},
 		});
 		expect(model.compat).not.toHaveProperty("unsafe");
 		expect(model.compat).not.toHaveProperty("supportsDeveloperRole");
+		const [invalidMode] = restoreProviderModels([
+			{
+				id: "muse-next-2.0",
+				provider: META_PROVIDER_ID,
+				api: "openai-responses",
+				compat: {
+					supportsMidConvoEffort: "yes",
+					promptCacheKeyMode: "bogus",
+				},
+			},
+		]);
+		expect(invalidMode?.compat).not.toHaveProperty("supportsMidConvoEffort");
+		expect(invalidMode?.compat).not.toHaveProperty("promptCacheKeyMode");
 	});
 
 	test("restores bundled IDs with their bundled name, price, and input over stale cached values", () => {
@@ -366,6 +396,7 @@ describe("Meta cached model decoding", () => {
 		const byId = Object.fromEntries(
 			restoreProviderModels([
 				stale("muse-wonder-1.0"),
+				stale("muse-ember-1.0"),
 				{ ...stale("muse-spark-1.3"), cost: { input: 9, output: 9 } },
 				stale("muse-next-1.0"),
 			]).map((model) => [model.id, model]),
@@ -380,6 +411,27 @@ describe("Meta cached model decoding", () => {
 			thinkingLevelMap: { high: "deep" },
 			headers: { "X-Cached": "yes" },
 			compat: { supportsToolSearch: false },
+		});
+		expect(byId["muse-ember-1.0"]).toMatchObject({
+			name: "Muse Ember 1.0",
+			input: ["text", "image"],
+			cost: {
+				input: 0.1,
+				output: 0.5,
+				cacheRead: 0.004,
+				cacheWrite: 0,
+				tiers: [
+					{
+						inputTokensAbove: 200_000,
+						input: 0.3,
+						output: 1.5,
+						cacheRead: 0.012,
+						cacheWrite: 0,
+					},
+				],
+			},
+			contextWindow: 1_007_997,
+			maxTokens: 131_072,
 		});
 		expect(byId["muse-spark-1.3"]).toMatchObject({
 			name: "Muse Spark 1.3",
@@ -407,6 +459,7 @@ describe("Meta cached model decoding", () => {
 					cached("muse-spark-1.3", null),
 					cached("muse-wonder-1.0", null),
 					cached("muse-wonder-full-1.0", null),
+					cached("muse-ember-1.0", null),
 					cached("muse-wonder-1.0-contributor", "max"),
 					cached("muse-wonder-full-1.0-contributor", "max"),
 				]).map((model) => [model.id, model]),
@@ -414,6 +467,7 @@ describe("Meta cached model decoding", () => {
 			expect(byId["muse-spark-1.3"]?.thinkingLevelMap?.max).toBe("max");
 			expect(byId["muse-wonder-1.0"]?.thinkingLevelMap?.max).toBe("max");
 			expect(byId["muse-wonder-full-1.0"]?.thinkingLevelMap?.max).toBe("max");
+			expect(byId["muse-ember-1.0"]?.thinkingLevelMap?.max).toBe("max");
 			expect(
 				byId["muse-wonder-1.0-contributor"]?.thinkingLevelMap?.max,
 			).toBeNull();
@@ -566,6 +620,53 @@ describe("Meta catalog families", () => {
 			expect(
 				byId["muse-wonder-full-1.0-contributor"]?.thinkingLevelMap?.max,
 			).toBeNull();
+		});
+	});
+
+	test("bundles Muse Ember 1.0 with tiered pricing, 512K output, image input, and max effort", async () => {
+		const emberCost = {
+			input: 0.1,
+			output: 0.5,
+			cacheRead: 0.004,
+			cacheWrite: 0,
+			tiers: [
+				{
+					inputTokensAbove: 200_000,
+					input: 0.3,
+					output: 1.5,
+					cacheRead: 0.012,
+					cacheWrite: 0,
+				},
+			],
+		};
+		await withMuseUserAgent(undefined, () => {
+			const ember = fallbackModels().find(({ id }) => id === "muse-ember-1.0");
+			expect(ember).toMatchObject({
+				name: "Muse Ember 1.0",
+				input: ["text", "image"],
+				cost: emberCost,
+				contextWindow: 1_048_576,
+				maxTokens: 524_288,
+				thinkingLevelMap: { max: "max" },
+			});
+			const [bare] = toProviderModels({ data: [{ id: "muse-ember-1.0" }] });
+			expect(bare?.cost).toEqual(emberCost);
+			expect(bare?.maxTokens).toBe(524_288);
+			// Explicit remote cost overrides drop bundled tiers rather than mixing rates.
+			const [overridden] = toProviderModels({
+				data: [
+					{
+						id: "muse-ember-1.0",
+						metadata: { "muse-code": { cost: { input: "0.2" } } },
+					},
+				],
+			});
+			expect(overridden?.cost).toEqual({
+				input: 0.2,
+				output: 0.5,
+				cacheRead: 0.004,
+				cacheWrite: 0,
+			});
 		});
 	});
 });

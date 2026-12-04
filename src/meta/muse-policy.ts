@@ -18,6 +18,7 @@ export const MAX_EFFORT_MODEL_IDS: ReadonlySet<string> = new Set([
 	"muse-spark-1.3",
 	"muse-wonder-1.0",
 	"muse-wonder-full-1.0",
+	"muse-ember-1.0",
 ]);
 
 /** Recognize the documented, explicit Muse fingerprint opt-in values. */
