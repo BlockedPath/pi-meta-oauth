@@ -1,5 +1,5 @@
 ---
-description: Get the release test suite green with test-driver
+description: Run the local pi-meta-oauth release checks and fix test failures
 argument-hint: "[instructions]"
 subagent: test-driver
 fresh: true
@@ -7,26 +7,13 @@ fresh: true
 
 # Release Test
 
-Prepare the current pi-meta-oauth working tree for release by getting its validation suite green.
+Run `bun run check` from the repository root. Follow the test-driver procedure
+in `.pi/agents/test-driver.md` for failures and final validation.
 
 User instructions: $ARGUMENTS
 
-Authority:
+- Limit fixes to minimal source or test edits in this repository.
+- Do not stage, commit, tag, push, publish or change credentials.
+- Stop and report any product, architecture, scope or test-expectation decision that needs approval.
 
-- You may make minimal source or test fixes inside the current repository.
-- Do not stage, commit, tag, push, publish, or alter release credentials.
-- Stop and report any product, architecture, scope, or test-expectation decision that needs approval.
-
-Required validation:
-
-1. Detect and run the repository's intended test command.
-2. Fix failures one cluster at a time, rerunning targeted tests after each fix.
-3. Run the full test suite after targeted tests pass.
-4. Run the typecheck if the changed files are TypeScript or the repository exposes a typecheck script.
-
-Return a handoff containing:
-
-- final pass/fail state and commands with exit codes
-- files changed and why
-- residual failures or decisions needed
-- anything the release verifier must recheck
+Include anything the release verifier must recheck in your test report.

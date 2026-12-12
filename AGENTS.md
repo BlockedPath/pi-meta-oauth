@@ -1,97 +1,100 @@
-# pi-meta-oauth — OAuth-only branch maintainer notes
+# pi-meta-oauth maintainer notes
 
-## Branch contract
+## Package and checks
 
-This branch intentionally ships only the Meta OAuth/provider extension:
+This repository ships one Meta OAuth provider. Keep `extensions/meta.ts` as
+the only registered extension and preserve its named exports. Keep supporting
+modules under `src/meta/` and include them in `package.json`'s `files` list.
+Limit runtime dependencies to the entrypoint's import graph. Do not add voice
+capture, media tools, slash commands, helper binaries or platform assets.
 
-- `package.json` registers only `extensions/meta.ts`.
-- Do not add voice capture, media tools, slash commands, helper binaries, or platform-specific assets.
-- Keep runtime dependencies limited to what `extensions/meta.ts` imports.
+From the repository root, install with `bun install --frozen-lockfile`.
+Run `bun run check` for Biome, strict TypeScript and hermetic tests. The Node
+CLI smoke test and runtime import checks live in `tests/package.test.ts`.
 
-The extension owns the complete login/provider flow: Meta device authorization, identity-token polling, Model API-key minting and refresh, Muse model discovery, and provider request compatibility hints.
+- Use `bun run test` for the suite or pass a file, e.g. `bun run test tests/models.test.ts`.
+  `scripts/test.ts` strips credentials and request flags, disables dotenv in
+  the child and gives it a temporary home. Direct `bun test` bypasses isolation.
+- Run `bun run test:live` only on explicit request for billable probes.
+  Never export or manually set `PI_META_LIVE` or put a live key in CI.
+  Every live probe must use `resolveLiveMetaApiKey()` in `tests/live-key.ts`.
+  The launcher sets the gate in live mode and blanks `META_MUSE_USER_AGENT`
+  and `META_TOOL_ALIASES`. See [README.md](README.md#optional-billable-checks)
+  for credential order and request counts.
+- For release prep, `.pi/prompts/release-prep.md` chains the test and
+  verification prompts. The package checklist is in `.pi/agents/extension-release.md`.
 
-## Module boundaries and verification
+## Login and catalog refresh
 
-Keep `extensions/meta.ts` as the only extension entrypoint. Supporting runtime
-modules live under `src/meta/`, which must remain included in the package's
-`files` list. Keep provider wiring, OAuth, model decoding, persistence, and
-request policy separate; preserve the entrypoint's existing named exports.
+- Follow `src/meta/oauth.ts` for device authorization, cancellable polling and
+  daily key minting. Pi stores the identity token as `refresh` and the Model API
+  key as `access`. Preserve the exact `Login cancelled` message. For polling
+  changes use the injected clock, sleep and fetch in `tests/oauth.test.ts`.
+  Check request shapes, back-off and error messages in `tests/meta-failures.test.ts`.
+- Route device, mint and catalog requests through `requestJson()` in
+  `src/meta/http.ts`. Keep manual redirects and one timeout covering the body
+  read. See `tests/http.test.ts`. A catalog timeout (`META_CATALOG_TIMEOUT_MS`)
+  restores and republishes the owned cache. Propagate in-flight host cancellation.
+- In `src/meta/model-store.ts` support Pi 0.83's mutable `store` and 0.84+'s
+  immutable `stored` snapshot with generation-checked `publish`. Never fall
+  back to a legacy write after a rejected publish. See `tests/model-store.test.ts`.
+- Since Pi 0.86.1 the built-in pi.dev overlay refreshes first through the same
+  `models-store.json` entry. Persist `lastModified: 0` and `source: "pi-meta-oauth"`.
+  Restore only owned or legacy unmarked entries. Pin the restored base URL to
+  `https://api.meta.ai/v1` and drop cached User-Agent headers. The real Pi
+  integration in `tests/model-runtime.test.ts` skips versions without that overlay.
 
-Pi 0.99+ types `ProviderConfig.models` as a union of chat, image, and classifier
-configs. `MetaProviderModel` in `src/meta/types.ts` narrows that element type to
-the chat member before applying `Omit`, which keeps `reasoning`,
-`thinkingLevelMap`, `contextWindow`, and `maxTokens` on every supported Pi
-version (the narrowing is a no-op on Pi 0.83–0.87). Tests that read models back
-out of a `ModelsStoreEntry` must narrow the same way, since that list holds
-every model type on Pi 1.x. The Pi matrix lives in
-`.github/workflows/pi-compatibility.yml`, which both CI and Publish call, so a
-tag is verified against every leg and only publishes from a commit on `main`.
-It pins each supported Pi line; the `lockfile` leg tests the committed dev pin
-without a reinstall. Add a leg when widening the peer range, and add the old pin
-as its own leg when bumping the dev pin past a line that must stay covered.
+## Adding a catalog model
 
-Use `bun run check` for lint, strict typecheck, and hermetic tests. `bun run test`
-runs through `scripts/test.ts`, which strips credentials and isolates the child
-home without changing the caller. Direct `bun test` bypasses that isolation, but
-the billable live probes still skip: `tests/live-key.ts` resolves no credential
-unless `PI_META_LIVE=1`, which `bun run test:live` sets and the hermetic runner
-strips. The variable is the gate, so never export it or set it by hand.
-Live mode keeps credentials and the Pi home, and blanks `META_MUSE_USER_AGENT`
-and `META_TOOL_ALIASES` so the wire-name assertions stay deterministic.
-Run `bun run test:live` only when live billable probes are explicitly requested.
+1. For a chat ID, follow `muse-ember-1.0` in `FALLBACK_DEFINITIONS` in
+   `src/meta/models.ts`. Bare catalog IDs need bundled names, prices, limits
+   and input types. Preserve intentionally zero rates for subscription-only
+   Wonder models. For non-chat families extend `NON_CHAT_MODEL_ID_PREFIXES`.
+   Keep `isNonChatModelId()` in both catalog decoding and cache restore.
+2. Keep the definition's `max` flag consistent with `src/meta/muse-policy.ts`.
+   `MAX_EFFORT_MODEL_IDS` gives unconditional support. Only
+   `MUSE_USER_AGENT_MODEL_IDS` get the opt-in. Run fallback, catalog and restored
+   models through `gateMuseMaxEffort()` and preserve alternative effort names.
+3. Check bare entries and stale caches in `tests/models.test.ts`. Bundled IDs
+   recover bundled names, prices and inputs while keeping valid cached limits,
+   effort names, headers and compat flags. Unknown IDs retain validated cached
+   fields subject to the same endpoint and header safeguards.
+4. Update the bundled table in `tests/meta-failures.test.ts` and the
+   [README model list](README.md#models). Keep previous catalog snapshots in
+   `tests/meta.test.ts`. Its live canary flags IDs missing both a definition
+   and a non-chat prefix. Use `withMuseUserAgent()` in `tests/muse-env.ts` for
+   tests that depend on the opt-in.
 
-Every credential-bearing request (device flow, key mint, model catalog) goes
-through `requestJson()` in `src/meta/http.ts`: one timeout covering the body
-read, and `redirect: "manual"` so a token or key is never resent elsewhere. The
-catalog request has its own `META_CATALOG_TIMEOUT_MS`; that timeout is not a host
-cancellation, so it restores and republishes the cached catalog.
-Install dependencies with `bun install --frozen-lockfile`.
+## Responses and tool calls
 
-## OAuth flow
+Use the actual request model in `src/meta/provider.ts`'s `streamSimple` adapter.
+A session hook can see a different `ctx.model` while a request is in flight.
 
-`/login meta` uses the device flow at `https://auth.meta.com`, then exchanges the identity token through `POST https://api.meta.ai/muse-code/key`. Pi stores the identity token as `refresh`, the minted Model API key as `access`, and refreshes that key daily.
+- Keep `/v1/responses` for prompt caching. Muse Spark had negligible cache
+  hits on `/v1/chat/completions`. After the caller's payload callback,
+  apply `applyMetaResponsesCacheHints()` to the resulting Meta payload. Default
+  missing retention to `24h`, preserve explicit values and remove reasoning
+  with missing, null or `none` effort. See `tests/meta-cache.test.ts`.
+- In `src/meta/request-policy.ts`, require provider `meta`, a gated model,
+  the direct Meta endpoint and explicit `META_MUSE_USER_AGENT` opt-in for the
+  captured header. Respect explicit User-Agent values including suppression.
+  Check both direct and proxy cases in `tests/request-policy.test.ts`.
+- Keep aliases in `src/meta/tool-aliases.ts` scoped to each direct Meta request.
+  Read `META_TOOL_ALIASES` through `resolveToolAliases()` per request
+  (`name=alias` overrides a default and `name=` disables it). After the
+  caller callback, translate definitions, replayed calls and explicit choices
+  together. Restore Pi names on all events and results without mutating caller
+  tools or history. Keep a live downstream partial isolated from upstream tool
+  blocks. Test collisions, concurrency and replay in `tests/tool-aliases.test.ts`.
+- `forwardMetaStream()` must settle even on a throw or missing terminal event.
+  Emit an error in those cases and keep the helper internal to the provider
+  module and its wire tests.
 
-Keep both Pi refresh-context shapes working:
+## Pi compatibility
 
-- Pi 0.83: mutable `store` read/write API
-- Pi 0.84: immutable `stored` snapshot plus generation-checked `publish`
-
-On Pi 0.86.1+, Pi's built-in pi.dev `meta` catalog overlay refreshes before this extension through the same `models-store.json` entry. Keep persisted entries marked with `lastModified: 0` and `source: "pi-meta-oauth"`, restore only owned (or legacy unmarked) entries, and pin restored `baseUrl` to `https://api.meta.ai/v1`. `tests/model-runtime.test.ts` drives the real Pi `ModelRuntime` and skips on Pi versions without the built-in provider.
-
-Hermetic OAuth and catalog tests live in `tests/meta.test.ts`. Failure-path and wire-shape tests (exact error messages, polling back-off, request shapes, catalog fallbacks, bundled model table) live in `tests/meta-failures.test.ts`.
-
-## Prompt caching
-
-Muse Spark on `api.meta.ai` returns no useful cache hits on `/v1/chat/completions`. Keep the provider on `/v1/responses` and preserve `applyMetaResponsesCacheHints()` in the provider's request-local `streamSimple` adapter, after the caller's payload callback. It sets `prompt_cache_retention: "24h"` only when the payload has no explicit retention and removes `reasoning` when effort is `"none"` or missing because Meta rejects that shape. Do not use session-scoped request hooks for these adjustments: `ctx.model` can change while a request is in flight.
-
-`tests/meta-cache.test.ts` contains hermetic wire-contract coverage plus an optional live cache probe. The live probe resolves a key from `PI_META_LIVE_API_KEY`, `META_API_KEY`, `MODEL_API_KEY`, or an unexpired `meta.access` entry in Pi's `auth.json` (`$PI_CODING_AGENT_DIR`, else `~/.pi/agent`). It makes real billable requests under `bun run test:live` whenever a credential resolves; do not put a live key in CI.
-
-`forwardMetaStream()` in `src/meta/provider.ts` must always settle downstream:
-an upstream that ends without `done` or `error`, or a throw while sending,
-becomes an error event. It is exported for `tests/meta-cache.test.ts`, not from
-the entrypoint.
-
-## Tool name aliases
-
-Keep tool-name translation request-local in `src/meta/tool-aliases.ts`, after the
-caller's payload callback and scoped to the actual Meta model's direct endpoint.
-Translate definitions, replayed calls, and explicit choices together; restore Pi
-names in every stream event and final result without mutating the caller's tools
-or transcript. Preserve a live downstream partial without sharing upstream tool
-blocks, which can acquire new wire names between events. Cover collisions,
-concurrent requests, and multi-turn replay in `tests/tool-aliases.test.ts`.
-`META_TOOL_ALIASES` (`name=alias` pairs, `name=` disables) merges over the
-built-in table through `resolveToolAliases()`, read per request; the hermetic
-runner strips it so a developer export cannot change wire-name assertions.
-
-## Muse User-Agent opt-in
-
-`muse-spark-1.3-contributor` accepts reasoning effort `max` only with the captured Muse CLI `User-Agent` (`MUSE_USER_AGENT`); `muse-wonder-1.0-contributor` and `muse-wonder-full-1.0-contributor` are gated the same way. Keep this strictly opt-in via `META_MUSE_USER_AGENT`: the stream adapter must use the actual request model to scope headers to the Meta provider, the models in `MUSE_USER_AGENT_MODEL_IDS`, and the direct `https://api.meta.ai/v1` endpoint, and it must never override an explicit `User-Agent`. Route every model list (fallbacks, catalog, cached restore) through `gateMuseMaxEffort()` so Contributor `max` is exposed only when opted in. The standard Wonder models (`muse-wonder-1.0`, `muse-wonder-full-1.0`) and `muse-ember-1.0` get unconditional `max` from `MAX_EFFORT_MODEL_IDS` in the same gate, and their bundled definitions in `models.ts` agree. Tests that depend on the flag must use `tests/muse-env.ts` to stay hermetic.
-
-## Catalog policy
-
-Since at least 2026-10-23, `GET https://api.meta.ai/v1/models` returns bare `{id, object, created, owned_by}` entries with no `metadata["muse-code"]` block for any model, regardless of `x-api-version` or `User-Agent`. Names, prices, image input, and `max` support for known IDs therefore come from `FALLBACK_DEFINITIONS` in `src/meta/models.ts`; add a definition there when Meta ships a new chat model. Wonder Full and the Wonder Contributor variants are Muse Code subscription only with no published per-token rate, so they carry a zero cost on purpose.
-
-The catalog also lists non-token models that Meta bills per generated image (`muse-image-*`), per hour of audio (`muse-voice-*`), or per video frame (`sam-*`). `isNonChatModelId()` filters those families by prefix in both `toProviderModels()` and `restoreProviderModels()`, so a new version stays hidden without a code change and an entry cached by an earlier release disappears on restore. Keep the filter prefix-based. On restore, bundled IDs take name, cost, and input from `FALLBACK_DEFINITIONS` (a cached copy is an older release's bundled value or its default) and keep cached limits, effort names, headers, and compat; unknown IDs restore every cached field.
-
-Every live probe must resolve its key through `tests/live-key.ts` (env, then an unexpired `meta.access` in Pi's agent-dir `auth.json`) so a plain `bun run test:live` runs all of them and no run without `PI_META_LIVE=1` can reach a live credential; the catalog canary in `tests/meta.test.ts` fails when a live ID has neither a bundled definition nor a non-chat prefix.
+Narrow Pi 0.99+'s model union to chat before `Omit` as in `src/meta/types.ts`.
+Narrow `ModelsStoreEntry` models in tests too so chat fields remain available.
+CI and Publish share `.github/workflows/pi-compatibility.yml`. The lockfile leg
+tests the committed dev pin. When widening support add a matrix leg and keep
+an explicit leg for any supported line left behind by a pin bump. Keep the
+Amp Bun pin in `.agents/setup` in sync with this workflow.
