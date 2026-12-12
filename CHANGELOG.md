@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.10] - 2026-12-12
+
 ### Added
 
-- Bundle `muse-ember-1.1` with image input, a 1,048,576-token context window, up to 524,288 output tokens and unconditional `max` reasoning. The [standard rates](https://dev.meta.ai/docs/pricing-rate-limits) apply at all context lengths.
+- Bundle `muse-ember-1.1` with image input, a 1,048,576-token context window, up to 524,288 output tokens and unconditional `max` reasoning ([#51](https://github.com/BlockedPath/pi-meta-oauth/pull/51)). The [standard rates](https://dev.meta.ai/docs/pricing-rate-limits) apply at all context lengths.
 
 ## [0.7.9] - 2026-12-12
 
@@ -181,7 +183,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pi entrypoints are unchanged: `extensions/meta.ts`, `extensions/media.ts`, `extensions/voice.ts`.
 - Document that the catalog cache is written during interactive/RPC startup and after `/login meta`. `pi --list-models meta` lists models but does not trigger a network catalog refresh.
 
-[Unreleased]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.9...HEAD
+[Unreleased]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.10...HEAD
+[0.7.10]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.9...v0.7.10
 [0.7.9]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.8...v0.7.9
 [0.7.8]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.7...v0.7.8
 [0.7.7]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.6...v0.7.7
