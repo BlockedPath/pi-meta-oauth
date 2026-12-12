@@ -397,6 +397,7 @@ describe("Meta cached model decoding", () => {
 			restoreProviderModels([
 				stale("muse-wonder-1.0"),
 				stale("muse-ember-1.0"),
+				stale("muse-ember-1.1"),
 				{ ...stale("muse-spark-1.3"), cost: { input: 9, output: 9 } },
 				stale("muse-next-1.0"),
 			]).map((model) => [model.id, model]),
@@ -433,6 +434,14 @@ describe("Meta cached model decoding", () => {
 			contextWindow: 1_007_997,
 			maxTokens: 131_072,
 		});
+		expect(byId["muse-ember-1.1"]).toMatchObject({
+			name: "Muse Ember 1.1",
+			input: ["text", "image"],
+			cost: { input: 0.07, output: 0.35, cacheRead: 0.002, cacheWrite: 0 },
+			contextWindow: 1_007_997,
+			maxTokens: 131_072,
+			thinkingLevelMap: { high: "deep", max: "max" },
+		});
 		expect(byId["muse-spark-1.3"]).toMatchObject({
 			name: "Muse Spark 1.3",
 			input: ["text", "image"],
@@ -460,6 +469,7 @@ describe("Meta cached model decoding", () => {
 					cached("muse-wonder-1.0", null),
 					cached("muse-wonder-full-1.0", null),
 					cached("muse-ember-1.0", null),
+					cached("muse-ember-1.1", null),
 					cached("muse-wonder-1.0-contributor", "max"),
 					cached("muse-wonder-full-1.0-contributor", "max"),
 				]).map((model) => [model.id, model]),
@@ -468,6 +478,7 @@ describe("Meta cached model decoding", () => {
 			expect(byId["muse-wonder-1.0"]?.thinkingLevelMap?.max).toBe("max");
 			expect(byId["muse-wonder-full-1.0"]?.thinkingLevelMap?.max).toBe("max");
 			expect(byId["muse-ember-1.0"]?.thinkingLevelMap?.max).toBe("max");
+			expect(byId["muse-ember-1.1"]?.thinkingLevelMap?.max).toBe("max");
 			expect(
 				byId["muse-wonder-1.0-contributor"]?.thinkingLevelMap?.max,
 			).toBeNull();
@@ -620,6 +631,28 @@ describe("Meta catalog families", () => {
 			expect(
 				byId["muse-wonder-full-1.0-contributor"]?.thinkingLevelMap?.max,
 			).toBeNull();
+		});
+	});
+
+	test("decodes bare Muse Ember 1.1 with flat pricing at any context length", async () => {
+		await withMuseUserAgent(undefined, () => {
+			const id = "muse-ember-1.1";
+			const [model] = toProviderModels({ data: [{ id }] });
+			expect(model).toMatchObject({
+				name: "Muse Ember 1.1",
+				input: ["text", "image"],
+				contextWindow: 1_048_576,
+				maxTokens: 524_288,
+				thinkingLevelMap: { max: "max" },
+			});
+			const cost = {
+				input: 0.07,
+				output: 0.35,
+				cacheRead: 0.002,
+				cacheWrite: 0,
+			};
+			expect(model?.cost).toEqual(cost);
+			expect(metaFallbackCost(id)).toEqual(cost);
 		});
 	});
 

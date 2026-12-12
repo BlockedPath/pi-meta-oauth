@@ -61,6 +61,7 @@ describe("Muse effort policy", () => {
 			"muse-wonder-1.0",
 			"muse-wonder-full-1.0",
 			"muse-ember-1.0",
+			"muse-ember-1.1",
 		]) {
 			const model = providerModel(id, null);
 			for (const env of [{}, enabled]) {
@@ -159,6 +160,7 @@ describe("Meta provider header policy", () => {
 			{ ...contributor, id: "muse-spark-1.3" },
 			{ ...contributor, id: "muse-wonder-1.0" },
 			{ ...contributor, id: "muse-wonder-full-1.0" },
+			{ ...contributor, id: "muse-ember-1.1" },
 			{ ...contributor, id: "muse-spark-1.2-contributor" },
 			{ ...contributor, id: null },
 			{ ...contributor, baseUrl: undefined },

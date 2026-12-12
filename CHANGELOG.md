@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Bundle `muse-ember-1.1` with image input, a 1,048,576-token context window, up to 524,288 output tokens and unconditional `max` reasoning. The [standard rates](https://dev.meta.ai/docs/pricing-rate-limits) apply at all context lengths.
+
 ## [0.7.9] - 2026-12-12
 
 ### Added

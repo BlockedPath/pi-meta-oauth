@@ -957,7 +957,7 @@ describe("Meta bundled models", () => {
 		cacheWrite: 0,
 	};
 	const wonderCost = { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 };
-	const emberCost = {
+	const ember10Cost = {
 		input: 0.1,
 		output: 0.5,
 		cacheRead: 0.004,
@@ -1020,7 +1020,14 @@ describe("Meta bundled models", () => {
 			"gated",
 			256_000,
 		],
-		["muse-ember-1.0", "Muse Ember 1.0", emberCost, "max", 524_288],
+		["muse-ember-1.0", "Muse Ember 1.0", ember10Cost, "max", 524_288],
+		[
+			"muse-ember-1.1",
+			"Muse Ember 1.1",
+			{ input: 0.07, output: 0.35, cacheRead: 0.002, cacheWrite: 0 },
+			"max",
+			524_288,
+		],
 	] as const;
 
 	function expectedModels(contributorMax: string | null) {
@@ -1045,7 +1052,7 @@ describe("Meta bundled models", () => {
 		}));
 	}
 
-	test("ships the ten bundled Muse models in order with their prices and effort maps", async () => {
+	test("ships the bundled Muse models in order with their prices and effort maps", async () => {
 		await withMuseUserAgent(undefined, () => {
 			expect(createMetaProviderConfig().models).toEqual(expectedModels(null));
 		});
