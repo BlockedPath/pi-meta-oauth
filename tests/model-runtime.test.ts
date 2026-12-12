@@ -76,7 +76,7 @@ function runtimeOptions(modelsStore: ModelsStore): Record<string, unknown> {
 	};
 }
 
-/** Only Pi >=0.87 composes this extension over a built-in `meta` provider with a pi.dev overlay. */
+/** Detect the built-in Meta provider and pi.dev overlay introduced in Pi 0.86.1. */
 async function loadModelRuntime(): Promise<PiModelRuntimeClass | undefined> {
 	// A non-literal specifier keeps older Pi declarations, which lack this module, typechecking.
 	const builtinMetaProvider = "@earendil-works/pi-ai/providers/meta";

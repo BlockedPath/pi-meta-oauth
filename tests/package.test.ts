@@ -172,6 +172,19 @@ describe("OAuth-only package", () => {
 		);
 	});
 
+	test("README documents the supported Pi peer versions", () => {
+		const { peerDependencies } = readManifest();
+		const readme = readFileSync(join(projectRoot, "README.md"), "utf8");
+		for (const peer of [
+			"@earendil-works/pi-ai",
+			"@earendil-works/pi-coding-agent",
+		]) {
+			const range = peerDependencies?.[peer];
+			expect(range, peer).toBeDefined();
+			expect(readme, peer).toContain(`\`${range}\``);
+		}
+	});
+
 	test("README install commands track the published package and main", () => {
 		const readme = readFileSync(join(projectRoot, "README.md"), "utf8");
 		const gitSources = [

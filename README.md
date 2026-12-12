@@ -8,14 +8,16 @@
 
 Meta Model API OAuth for [pi](https://pi.dev).
 
-- Use Muse Spark models through Pi's `openai-responses` provider (not `/chat/completions` — Muse prompt cache is ~0% there)
+- Use Muse Spark, Wonder and Ember models through Pi's `openai-responses` provider
 - Send `prompt_cache_retention: "24h"` on Meta Responses requests unless the payload already set a retention
-- Optional, off by default: send the Muse CLI `User-Agent` on direct `muse-spark-1.3-contributor` requests so it accepts reasoning effort `max` (see [Contributor `max`](#contributor-max-opt-in))
+- Opt in to [Contributor `max`](#contributor-max-opt-in) on supported Spark and Wonder models
 - Device authorization against `https://auth.meta.com`
 - Model API-key minting through `POST https://api.meta.ai/muse-code/key`
 - Dynamic Muse model catalog from `GET https://api.meta.ai/v1/models`
 
 ## Install
+
+Requires Pi `>=0.83.0 <2.0.0`. Choose one install source.
 
 ```bash
 pi install npm:pi-meta-oauth
@@ -25,8 +27,6 @@ pi install git:github.com/BlockedPath/pi-meta-oauth
 
 # Or from a local checkout
 pi install /absolute/path/to/pi-meta-oauth
-
-pi --list-models meta
 ```
 
 ## Login
@@ -43,8 +43,12 @@ Pi displays a device code, opens the Meta authorization flow, and mints a Model 
 
 The access key is re-minted daily.
 
-Prefer a static key instead? Set `META_API_KEY` (or `MODEL_API_KEY`) and skip
-`/login meta` entirely — requests use it directly.
+To use a static key, set `META_API_KEY` or `MODEL_API_KEY` before starting Pi.
+A stored Meta login takes precedence. If you're switching to a static key,
+remove that login with `/logout` and restart Pi.
+
+After configuring credentials, run `pi --list-models meta` in your terminal.
+Without credentials Pi may report that no models are available.
 
 ### Tool names on Meta requests
 
@@ -91,7 +95,15 @@ takes precedence over the environment), and restart Pi. Wonder Full and the
 
 ## Models
 
-Bundled models use a 1,048,576-token context window, up to 256K output tokens (512K for `muse-ember-1.0`), image input, and reasoning levels `minimal`, `low`, `medium`, `high`, and `xhigh`. `muse-spark-1.3`, `muse-wonder-1.0`, `muse-wonder-full-1.0`, and `muse-ember-1.0` additionally support `max`; the `-contributor` variants do too when [opted in](#contributor-max-opt-in). Meta's catalog endpoint has returned bare model IDs without names, prices, or modalities since at least 2026-10-23, so these bundled definitions supply that metadata for known IDs; an unknown ID still appears with default values.
+Bundled models support image input and a 1,048,576-token context window.
+The output limit is 256,000 tokens, or 524,288 for `muse-ember-1.0`.
+All support reasoning levels `minimal`, `low`, `medium`, `high` and `xhigh`.
+`muse-spark-1.3`, `muse-wonder-1.0`, `muse-wonder-full-1.0` and `muse-ember-1.0`
+also support `max`. See [Contributor `max`](#contributor-max-opt-in) for the
+three models that require an opt-in.
+
+When Meta returns bare model IDs, these bundled definitions supply names,
+prices and input types. Unknown chat IDs appear with default values.
 
 | id | pricing (input/output/cached) $/M |
 | --- | --- |
@@ -112,7 +124,13 @@ The catalog also lists Meta's non-chat models, which are billed per generated im
 
 ### Contributor `max` (opt-in)
 
-Meta documents reasoning effort `max` for standard-tier `muse-spark-1.3` only. `muse-spark-1.3-contributor` rejects it (HTTP 400) unless the request carries the Muse CLI's `User-Agent` (observed 2026-09-25, same for API-key and `/login meta` credentials). To use it anyway, set `META_MUSE_USER_AGENT=1` (`true` and `yes` also work) in the environment Pi starts from:
+By default Pi hides `max` on Contributor models. To enable it for
+`muse-spark-1.3-contributor`, `muse-wonder-1.0-contributor` and
+`muse-wonder-full-1.0-contributor`, set `META_MUSE_USER_AGENT=1` in the
+environment Pi starts from (`true` and `yes` also work).
+The flag has no effect on `muse-spark-1.2-contributor`.
+
+> **Warning:** this makes Pi identify as Meta's first-party Muse client. It relies on undocumented server behavior, is not supported by Meta, may stop working without notice, and may conflict with Meta's terms. Enable it only if you accept that risk for your account.
 
 | OS / shell | Enable permanently |
 | --- | --- |
@@ -125,9 +143,9 @@ Then open a **new** terminal and restart Pi. Shells that were already open don't
 
 The header is the same on every OS. The captured string names `linux-x86_64`, but the platform segment doesn't appear to be checked: it was accepted from Windows (2026-09-26), and oh-my-pi sends the same fixed string on every platform.
 
-With the flag set, the extension exposes `max` on the gated contributor models (`muse-spark-1.3-contributor`, `muse-wonder-1.0-contributor`, and `muse-wonder-full-1.0-contributor`) and sends the captured Muse `User-Agent` on those models' requests to `https://api.meta.ai/v1` only. Other models, proxies and custom `baseUrl`s, and any `User-Agent` you set yourself are left untouched. Without the flag, Contributor `max` is hidden and Pi's own `User-Agent` is sent.
-
-> **Warning:** this makes Pi identify as Meta's first-party Muse client. It relies on undocumented server behavior, is not supported by Meta, may stop working without notice, and may conflict with Meta's terms. Enable it only if you accept that risk for your account.
+The extension sends the captured Muse `User-Agent` only for those three
+models on direct requests to `https://api.meta.ai/v1`. It preserves any
+`User-Agent` you set yourself and leaves proxies and other endpoints alone.
 
 To scope Pi's model picker to Meta models:
 
@@ -167,18 +185,28 @@ catalog.
 
 ## Verify
 
+### Local development checks
+
+From the checkout root, use Bun and Node.js 22.19.0 or newer. The package
+test launches the locked Pi CLI with `node` to load the extension offline.
+
 ```bash
-pi --list-models meta
-pi -p --provider meta --model muse-spark-1.3 "Reply exactly: META_OK"
 bun install --frozen-lockfile
 bun run check
 ```
 
 `bun run check` runs Biome, TypeScript, and the hermetic test suite. Use
-`bun run test` for tests alone, or pass a file or test filter after the command.
+`bun run test` for tests alone or `bun run test tests/models.test.ts` to
+check catalog decoding and restore.
 The launcher clears Meta credentials in the child process, disables dotenv
 loading, and gives it an empty temporary home. Your environment and stored
 credentials are preserved. CI uses the same command and committed lockfile.
+
+### Optional billable checks
+
+To send a real prompt after login, run
+`pi -p --provider meta --model muse-spark-1.3 "Reply exactly: META_OK"`.
+The following development probes also make real requests.
 
 Live probes run only when `PI_META_LIVE=1` is set, which `bun run test:live`
 does for you. Direct `bun test` bypasses the launcher's isolation but skips the
@@ -194,11 +222,9 @@ definition nor a non-chat prefix. All three probes resolve credentials from
 key in Pi's `auth.json` (`$PI_CODING_AGENT_DIR`, else `~/.pi/agent`), in that
 order, and skip when no usable credential exists.
 
-```bash
-bun run test:live tests/meta-cache.test.ts
-# or, if you are not logged in:
-PI_META_LIVE_API_KEY='LLM|...' bun run test:live tests/meta-cache.test.ts
-```
+Use `bun run test:live` for all three probes or
+`bun run test:live tests/meta-cache.test.ts` for just the cache and
+fingerprint probes.
 
 ## Development
 
@@ -210,6 +236,7 @@ the package:
 - `models.ts`: fresh fallback definitions and validation of remote/cached models.
 - `model-store.ts`: catalog refresh and Pi 0.83/0.84+ persistence compatibility.
 - `muse-policy.ts` and `request-policy.ts`: opt-in effort gating and request hints.
+- `tool-aliases.ts`: request-local tool names, replay and stream restoration.
 - `provider.ts`, `environment.ts`, `http.ts`, `constants.ts`, and `types.ts`:
   provider assembly and request-local streaming, key aliases, shared transport,
   and common definitions.

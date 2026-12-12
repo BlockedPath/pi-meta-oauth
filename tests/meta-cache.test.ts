@@ -55,9 +55,8 @@ function fallbackModels() {
 function museModel(
 	id = "muse-spark-1.2-contributor",
 ): Model<"openai-responses"> {
-	const fallback =
-		fallbackModels().find((model) => model.id === id) ?? fallbackModels()[0];
-	if (!fallback) throw new Error("Meta fallback model is required");
+	const fallback = fallbackModels().find((model) => model.id === id);
+	if (!fallback) throw new Error(`Missing bundled Meta model: ${id}`);
 	return {
 		...fallback,
 		api: "openai-responses",
@@ -241,16 +240,13 @@ describe("Meta Responses cache and reasoning contracts", () => {
 		).toBe(50);
 	});
 
-	test("keeps off/max unmapped so Meta never receives reasoning.effort none by default", async () => {
+	test("leaves off unmapped and exposes only unconditional max by default", async () => {
 		const models = await withMuseUserAgent(undefined, fallbackModels);
 		for (const model of models) {
 			expect(model.thinkingLevelMap?.off).toBeNull();
 			if (MAX_EFFORT_MODEL_IDS.has(model.id)) {
-				// Live-probed 2026-09-06 (Spark 1.3) and per PR #32 (Wonder):
-				// these accept effort "max" with any User-Agent.
 				expect(model.thinkingLevelMap?.max, model.id).toBe("max");
 			} else {
-				// Contributor variants need the opt-in Muse fingerprint for "max".
 				expect(model.thinkingLevelMap?.max, model.id).toBeNull();
 			}
 		}
@@ -606,8 +602,7 @@ describe("Meta User-Agent fingerprint", () => {
 		}
 	});
 
-	test("stream adapter fingerprints only opted-in, direct Contributor 1.3 requests", async () => {
-		const contributor = museModel("muse-spark-1.3-contributor");
+	test("stream adapter fingerprints only opted-in, direct requests for gated Contributor models", async () => {
 		const headersFor = async (
 			optIn: string | undefined,
 			model: Model<"openai-responses">,
@@ -621,15 +616,21 @@ describe("Meta User-Agent fingerprint", () => {
 				return result.headers?.get("user-agent");
 			});
 
-		// Opted in, direct endpoint, Contributor 1.3: fingerprinted.
-		expect(await headersFor("1", contributor)).toBe(MUSE_USER_AGENT);
-		// Default (not opted in): untouched, Pi's own User-Agent is kept.
-		expect(await headersFor(undefined, contributor)).not.toBe(MUSE_USER_AGENT);
-		expect(await headersFor("0", contributor)).not.toBe(MUSE_USER_AGENT);
-		// Opted in but any other Meta model, provider, or endpoint: untouched.
+		for (const id of [
+			"muse-spark-1.3-contributor",
+			"muse-wonder-1.0-contributor",
+			"muse-wonder-full-1.0-contributor",
+		]) {
+			const model = museModel(id);
+			expect(await headersFor("1", model), id).toBe(MUSE_USER_AGENT);
+			expect(await headersFor(undefined, model), id).not.toBe(MUSE_USER_AGENT);
+			expect(await headersFor("0", model), id).not.toBe(MUSE_USER_AGENT);
+		}
+
+		const contributor = museModel("muse-spark-1.3-contributor");
 		for (const model of [
-			{ ...contributor, id: "muse-spark-1.3" },
-			{ ...contributor, id: "muse-spark-1.2-contributor" },
+			museModel("muse-spark-1.3"),
+			museModel("muse-spark-1.2-contributor"),
 			{ ...contributor, provider: "openai" },
 			{ ...contributor, baseUrl: "https://proxy.example/v1" },
 		]) {

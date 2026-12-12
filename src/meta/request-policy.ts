@@ -39,8 +39,8 @@ export function isDirectMetaModelApiUrl(baseUrl: unknown): boolean {
 /**
  * Set the fingerprint only on direct endpoints without an explicit User-Agent.
  * Header names are case-insensitive; null is an explicit suppression and wins.
- * The caller owns provider, model, and opt-in checks; use applyMetaModelHeaders
- * when handling provider events.
+ * The stream adapter calls applyMetaModelHeaders to check the provider,
+ * model and opt-in before using this low-level helper.
  */
 export function applyMetaUserAgentFingerprint(
 	headers: ProviderHeaders,
@@ -56,7 +56,7 @@ export function applyMetaUserAgentFingerprint(
 	return true;
 }
 
-/** Apply every fingerprint guard in one place for the provider headers hook. */
+/** Check the in-flight model before adding the fingerprint to request headers. */
 export function applyMetaModelHeaders(
 	headers: ProviderHeaders,
 	model: unknown,
