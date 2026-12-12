@@ -7,10 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.9] - 2026-12-12
+
 ### Added
 
-- Bundled definition for `muse-ember-1.0` ("Muse Ember 1.0") with Meta's published tiered pricing ($0.10 / $0.50 / $0.004 per million tokens up to 200K input tokens; $0.30 / $1.50 / $0.012 above 200K), image input, 1M context window, 524,288 max output tokens, and unconditional reasoning effort `max`.
-- Preserve Pi 1.7's `supportsMidConvoEffort` and `promptCacheKeyMode` Responses compat flags when restoring cached models from `models-store.json`.
+- Bundle `muse-ember-1.0` with image input, a 1,048,576-token context window, up to 524,288 output tokens and unconditional `max` reasoning. Input, output and cached input cost $0.10 / $0.50 / $0.004 per million tokens up to 200K input tokens and $0.30 / $1.50 / $0.012 above 200K ([#48](https://github.com/BlockedPath/pi-meta-oauth/pull/48)).
+
+### Fixed
+
+- Preserve Pi 1.7's `supportsMidConvoEffort` and `promptCacheKeyMode` Responses flags when restoring cached models from `models-store.json` ([#48](https://github.com/BlockedPath/pi-meta-oauth/pull/48)).
+
+### Changed
+
+- Update the installation and testing instructions, expand Contributor header tests and remove a duplicate Tailscale installation from Amp setup ([#49](https://github.com/BlockedPath/pi-meta-oauth/pull/49)).
+- Pin development dependencies to Pi 1.7.0, keep Pi 1.4.0 in the compatibility matrix and update CI to `actions/checkout` v6.1.0 ([#47](https://github.com/BlockedPath/pi-meta-oauth/pull/47), [#46](https://github.com/BlockedPath/pi-meta-oauth/pull/46)).
 
 ## [0.7.8] - 2026-11-30
 
@@ -167,7 +177,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pi entrypoints are unchanged: `extensions/meta.ts`, `extensions/media.ts`, `extensions/voice.ts`.
 - Document that the catalog cache is written during interactive/RPC startup and after `/login meta`. `pi --list-models meta` lists models but does not trigger a network catalog refresh.
 
-[Unreleased]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.8...HEAD
+[Unreleased]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.9...HEAD
+[0.7.9]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.8...v0.7.9
 [0.7.8]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.7...v0.7.8
 [0.7.7]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.6...v0.7.7
 [0.7.6]: https://github.com/BlockedPath/pi-meta-oauth/compare/v0.7.5...v0.7.6
