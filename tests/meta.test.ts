@@ -46,6 +46,17 @@ const LIVE_CATALOG_SNAPSHOT_2026_12_01 = [
 	"muse-ember-1.0",
 	...LIVE_CATALOG_SNAPSHOT_2026_10_23,
 ];
+/** Chat IDs from Pi's refreshed Meta cache, after filtering non-chat families. */
+const CACHED_CHAT_IDS_2026_12_12 = [
+	"muse-ember-1.1",
+	"muse-ember-1.0",
+	"muse-wonder-1.0",
+	"muse-spark-1.3-contributor",
+	"muse-spark-1.3",
+	"muse-spark-1.2-contributor",
+	"muse-spark-1.2",
+	"muse-spark-1.1",
+];
 /** Billed per image, audio hour, or video frame; never chat models. */
 const NON_CHAT_IDS_2026_10_23 = [
 	"sam-3.1",
@@ -120,6 +131,7 @@ describe("Meta OAuth provider", () => {
 					{ id: "muse-wonder-1.0-contributor" },
 					{ id: "muse-wonder-full-1.0-contributor" },
 					{ id: "muse-ember-1.0" },
+					{ id: "muse-ember-1.1" },
 					{
 						id: "muse-spark-future",
 						metadata: {
@@ -130,7 +142,7 @@ describe("Meta OAuth provider", () => {
 			}),
 		);
 
-		expect(models).toHaveLength(10);
+		expect(models).toHaveLength(11);
 		const byId = Object.fromEntries(models.map((m) => [m.id, m]));
 		expect(byId["muse-spark-1.3"]?.thinkingLevelMap).toMatchObject({
 			xhigh: "xhigh",
@@ -152,6 +164,7 @@ describe("Meta OAuth provider", () => {
 			"muse-wonder-1.0",
 			"muse-wonder-full-1.0",
 			"muse-ember-1.0",
+			"muse-ember-1.1",
 		]) {
 			expect(byId[id]?.thinkingLevelMap).toMatchObject({
 				xhigh: "xhigh",
@@ -183,28 +196,25 @@ describe("Meta OAuth provider", () => {
 			expect(model.thinkingLevelMap?.max).toBe("max");
 	});
 
-	// Live-endpoint drift, observed 2026-08-10: GET /v1/models returned bare
-	// OpenAI-style objects -- {id, object, created, owned_by} -- without a
-	// metadata["muse-code"] block. Known IDs map entirely from FALLBACK_MODELS;
-	// unknown IDs now also map with fallback defaults (relaxed gate) so future
-	// models appear without code changes — missing limits/costs fall back to
-	// defaults via finitePositive()/numericCost() (empty/whitespace cost strings
-	// treated as missing).
 	test("maps known bare catalog entries to complete bundled metadata", () => {
-		const byId = (models: { id: string }[]) =>
-			[...models].sort((a, b) => a.id.localeCompare(b.id));
-		const models = toProviderModels({
-			data: LIVE_CATALOG_SNAPSHOT_2026_12_01.map((id) => ({ id })),
-		});
-
-		// The non-chat families are dropped; everything else maps 1:1 onto the
-		// bundled table, in the catalog's order rather than the bundled order.
-		expect(byId(models)).toEqual(byId(createMetaProviderConfig().models ?? []));
-		expect(models.map(({ id }) => id)).toEqual(
-			LIVE_CATALOG_SNAPSHOT_2026_12_01.filter(
-				(id) => !NON_CHAT_IDS_2026_10_23.includes(id),
-			),
+		const bundled = new Map(
+			createMetaProviderConfig().models.map((model) => [model.id, model]),
 		);
+		const seen = new Set<string>();
+		// Catalogs can omit bundled IDs. Preserve each list's membership and order.
+		for (const ids of [
+			LIVE_CATALOG_SNAPSHOT_2026_12_01,
+			CACHED_CHAT_IDS_2026_12_12,
+		]) {
+			const models = toProviderModels({ data: ids.map((id) => ({ id })) });
+			const chatIds = ids.filter((id) => !NON_CHAT_IDS_2026_10_23.includes(id));
+			expect(models.map(({ id }) => id)).toEqual(chatIds);
+			for (const model of models) {
+				expect(bundled.get(model.id), model.id).toEqual(model);
+				seen.add(model.id);
+			}
+		}
+		expect(seen).toEqual(new Set(bundled.keys()));
 	});
 
 	test("maps unknown IDs with incomplete metadata to fallback defaults", () => {
@@ -296,6 +306,7 @@ describe("Meta OAuth provider", () => {
 			...LIVE_CATALOG_SNAPSHOT_2026_08_10,
 			...LIVE_CATALOG_SNAPSHOT_2026_10_23,
 			...LIVE_CATALOG_SNAPSHOT_2026_12_01,
+			...CACHED_CHAT_IDS_2026_12_12,
 		]) {
 			expect(
 				fallbackIDs.has(id) || isNonChatModelId(id),

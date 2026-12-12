@@ -96,9 +96,9 @@ takes precedence over the environment), and restart Pi. Wonder Full and the
 ## Models
 
 Bundled models support image input and a 1,048,576-token context window.
-The output limit is 256,000 tokens, or 524,288 for `muse-ember-1.0`.
+The output limit is 256,000 tokens, or 524,288 for both Muse Ember versions.
 All support reasoning levels `minimal`, `low`, `medium`, `high` and `xhigh`.
-`muse-spark-1.3`, `muse-wonder-1.0`, `muse-wonder-full-1.0` and `muse-ember-1.0`
+`muse-spark-1.3`, `muse-wonder-1.0`, `muse-wonder-full-1.0` and both Ember versions
 also support `max`. See [Contributor `max`](#contributor-max-opt-in) for the
 three models that require an opt-in.
 
@@ -117,6 +117,7 @@ prices and input types. Unknown chat IDs appear with default values.
 | `muse-wonder-full-1.0` | no published per-token rate (Muse Code subscription); Pi shows $0 |
 | `muse-wonder-full-1.0-contributor` | no published per-token rate (Muse Code subscription); Pi shows $0 |
 | `muse-ember-1.0` | 0.10 / 0.50 / 0.004 (≤200K input); 0.30 / 1.50 / 0.012 (>200K) |
+| `muse-ember-1.1` | 0.07 / 0.35 / 0.002 at all context lengths |
 
 The catalog also lists Meta's non-chat models, which are billed per generated image, per hour of audio, or per video frame rather than per token: the `muse-image-*`, `muse-voice-*`, and `sam-*` families. The extension hides them from the chat model list, including entries an earlier release cached in `models-store.json`.
 

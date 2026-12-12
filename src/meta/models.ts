@@ -29,7 +29,7 @@ const WONDER_COST = {
 	cacheWrite: 0,
 };
 /** Meta Model API tiered list price for muse-ember-1.0 (verified against Pi 1.7.0 & published rates, 2026-12-01). */
-const EMBER_COST: ModelCost = {
+const EMBER_1_0_COST: ModelCost = {
 	input: 0.1,
 	output: 0.5,
 	cacheRead: 0.004,
@@ -43,6 +43,13 @@ const EMBER_COST: ModelCost = {
 			cacheWrite: 0,
 		},
 	],
+};
+/** Ember 1.1 uses the same rates for all context lengths (dev.meta.ai/docs/pricing-rate-limits). */
+const EMBER_1_1_COST = {
+	input: 0.07,
+	output: 0.35,
+	cacheRead: 0.002,
+	cacheWrite: 0,
 };
 const EMBER_MAX_TOKENS = 524_288;
 /**
@@ -153,7 +160,14 @@ const FALLBACK_DEFINITIONS: readonly FallbackDefinition[] = [
 	{
 		id: "muse-ember-1.0",
 		name: "Muse Ember 1.0",
-		cost: EMBER_COST,
+		cost: EMBER_1_0_COST,
+		max: true,
+		maxTokens: EMBER_MAX_TOKENS,
+	},
+	{
+		id: "muse-ember-1.1",
+		name: "Muse Ember 1.1",
+		cost: EMBER_1_1_COST,
 		max: true,
 		maxTokens: EMBER_MAX_TOKENS,
 	},
